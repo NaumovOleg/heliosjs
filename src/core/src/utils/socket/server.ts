@@ -148,7 +148,10 @@ export class WebSocketServer implements IWebSocketServer {
   ): Promise<boolean> {
     const policy = this.options.allowedOrigins;
     if (!policy) return this.isSameOrigin(origin, request);
-    if (Array.isArray(policy)) return policy.includes(origin);
+    if (Array.isArray(policy)) {
+      if (policy.includes("*")) return true;
+      return policy.includes(origin);
+    }
     return policy(origin);
   }
 
