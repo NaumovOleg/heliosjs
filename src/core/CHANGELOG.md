@@ -1,5 +1,15 @@
 # Change Log
 
+## 5.0.2
+
+### Patch Changes
+
+- Fix WebSocket decorators (`@OnConnection`, `@OnMessage`, `@Subscribe`) not firing.
+
+  - `@heliosjs/http`: `WebSocketServer.registerControllers` now receives controller **instances** instead of classes, so the `websocket` metadata compiled by `@Controller` is present and handlers are registered.
+  - `@heliosjs/core`: `@Subscribe` topics are now read via `CONTROLLER_GET_WS_TOPICS` instead of the incorrect `CONTROLLER_GET_WS_HANDLERS('topics')`, so topic subscriptions work.
+  - `@heliosjs/core`: fixed `CONTROLLER_GET_WS_TOPICS` return type from `unknown[]` to `WsHandlerMeta[]`.
+
 ## 5.0.1
 
 ### Patch Changes

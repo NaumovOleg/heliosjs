@@ -162,7 +162,16 @@ export class Helios extends Plugin implements IHttpServer {
       }
     }
     this.websocket = new WebSocketServer(this.app, websocketOptions);
-    this.websocket.registerControllers(this.config.websocket?.controllers ?? []);
+    const wsMeta: ControllerMeta = {
+      prefix: '/',
+      routes: [],
+      name: 'ws-entry',
+      controllers: [],
+      functions: [],
+    };
+    this.websocket.registerControllers(
+      (this.config.websocket?.controllers ?? []).map((C) => new C(wsMeta))
+    );
     WebSocketService.getInstance().initialize(this.websocket);
   }
 

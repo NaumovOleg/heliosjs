@@ -80,12 +80,13 @@ for private endpoints.
 
 | Decorator | Description |
 |-----------|-------------|
+| `@OnWS(type, topic?)` | Base decorator for any WebSocket lifecycle event (`connection`, `message`, `close`, `error`) |
 | `@OnConnection()` | Handle new client connections |
-| `@OnMessage(topic?)` | Handle messages of a specific type |
+| `@OnMessage(topic?)` | Handle inbound messages; optional `topic` filters to `topic_message` frames with that topic |
 | `@OnClose()` | Handle client disconnections |
 | `@OnError()` | Handle WebSocket errors |
-| `@Subscribe(topic)` | Subscribe to a named topic |
-| `@InjectWS()` | Inject the WebSocket service |
+| `@Subscribe(topic)` | Register a server-side handler for a topic; does **not** auto-subscribe the connecting client |
+| `@InjectWS()` | Inject the WebSocket service (HTTP handlers only) |
 
 ## Basic WebSocket Controller
 
@@ -142,6 +143,34 @@ service from one of these handlers, call `WebSocketService.getInstance()`
 directly instead.
 :::
 
+## Topic Pub/Sub protocol
+
+HeliosJS uses an application-level pub/sub convention over WebSocket frames.
+The client and server exchange JSON envelopes:
+
+**Client → server (subscribe):**
+```json
+{ "type": "subscribe", "topic": "chat" }
+```
+Server replies `{ "type": "subscribed", "topic": "chat", data: { success: true } }`.
+
+**Client → server (publish):**
+```json
+{ "type": "topic_message", "topic": "chat", data: "hello" }
+```
+Requires `allowClientPublish: true` (or an `authorizeTopic` hook returning `true`
+for the `publish` action). The server runs matching `@OnMessage("chat")` /
+`@Subscribe("chat")` handlers, then broadcasts to all subscribers of `chat`
+(except the sender).
+
+**Server → subscribers:**
+```json
+{ "type": "message", "topic": "chat", "data": "hello", "timestamp": "2026-..." }
+```
+
+By default both client `subscribe` and `topic_message` frames are disabled;
+enable them explicitly in the WebSocket config.
+
 ```typescript
 import { Controller } from "@heliosjs/core";
 import type { WebSocketEvent } from "@heliosjs/core";
@@ -152,7 +181,7 @@ import { Subscribe, OnMessage } from "@heliosjs/http";
 export class NotificationController {
   @Subscribe("announcements")
   onAnnouncement(event: WebSocketEvent) {
-    // This method runs when a message is published to "announcements"
+    // Runs when a topic_message with topic "announcements" arrives
     console.log("New announcement:", event.message?.data);
   }
 
@@ -306,38 +335,55 @@ export class ChatRoomController {
 ```javascript
 const ws = new WebSocket("ws://localhost:3000/ws");
 
+// Subscribe to a topic (requires allowClientSubscriptions: true)
 ws.onopen = () => {
-  // Join a room
   ws.send(JSON.stringify({
-    type: "join-room",
-    data: { room: "general" },
+    type: "subscribe",
+    topic: "chat",
   }));
 };
 
-ws.onmessage = (event) => {
-  const msg = JSON.parse(event.data);
-  console.log(msg.type, msg.data);
-};
-
-// Send a chat message
+// Publish to a topic (requires allowClientPublish: true)
 ws.send(JSON.stringify({
-  type: "chat",
+  type: "topic_message",
+  topic: "chat",
   data: { text: "Hello everyone!" },
 }));
+
+ws.onmessage = (event) => {
+  const msg = JSON.parse(event.data);
+  // { type: "message", topic: "chat", data: {...}, timestamp: "..." }
+  console.log(msg.type, msg.topic, msg.data);
+};
 ```
 
 ## Message Format
 
-All WebSocket messages use this structure:
+Inbound client frames use this structure:
 
 ```typescript
 interface WebSocketMessage {
-  type: string;    // Message type (e.g., "chat", "ping", "join-room")
-  topic?: string;  // Optional topic for pub/sub
-  data?: any;      // Payload
-  clientId?: string;
+  type: string;    // e.g. "subscribe", "unsubscribe", "topic_message", or custom
+  topic?: string;  // Required for subscribe / unsubscribe / topic_message
+  data: any;       // Payload
+  clientId?: string; // Echoed from client; not overwritten by the server
 }
 ```
+
+Outbound frames sent by the server to subscribers add a `timestamp`:
+
+```typescript
+interface OutboundWebSocketMessage {
+  type: string;    // "message" for topic deliveries
+  topic: string;
+  data: any;
+  timestamp: string; // ISO-8601, set by the server
+}
+```
+
+Client `subscribe` and `topic_message` frames are disabled by default; enable
+them with `allowClientSubscriptions` / `allowClientPublish` (or `authorizeTopic`)
+in the WebSocket config.
 
 ## Remarks
 

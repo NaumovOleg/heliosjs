@@ -31,7 +31,7 @@ export interface IController {
   [CONTROLLER_REQUEST]: (request: Request, response: Response) => Promise<Response | null>;
   [CONTROLLER_LOOKUP_WS]: () => void;
   [CONTROLLER_LOOKUP_SSE]: () => void;
-  [CONTROLLER_GET_WS_TOPICS]: () => unknown[];
+  [CONTROLLER_GET_WS_TOPICS]: () => WsHandlerMeta[];
   [CONTROLLER_GET_WS_HANDLERS]: (type: string) => WsHandlerMeta[];
   [CONTROLLER_GET_SSE_HANDLERS]: (type: string) => WsHandlerMeta[];
   [CONTROLLER_TYPED_HANDLERS]: (handlers: WsHandlerMeta[], type: string) => WsHandlerMeta[];
@@ -61,7 +61,7 @@ export interface ControllerType {
   [CONTROLLER_REQUEST]?(request: Request, response: Response): Promise<any>;
   [CONTROLLER_LOOKUP_WS]?(): void;
   [CONTROLLER_LOOKUP_SSE]?(): void;
-  [CONTROLLER_GET_WS_TOPICS]?(): unknown[];
+  [CONTROLLER_GET_WS_TOPICS]?(): WsHandlerMeta[];
   [CONTROLLER_GET_WS_HANDLERS]?(type: string): WsHandlerMeta[];
   [CONTROLLER_GET_SSE_HANDLERS]?(type: string): WsHandlerMeta[];
   [CONTROLLER_TYPED_HANDLERS]?(handlers: WsHandlerMeta[], type: string): WsHandlerMeta[];
